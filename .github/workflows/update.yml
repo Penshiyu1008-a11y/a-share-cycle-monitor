@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/update.yml'
+      - '**/collect.py'
+      - '**/make_catalog.py'
+      - '**/site/index.html'
   schedule:
     - cron: '15 12 * * *'
 permissions:
@@ -28,7 +31,7 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements.txt
       - run: python make_catalog.py
-      - run: python collect.py
+      - run: python collect.py --force
       - name: Save observations
         run: |
           git config user.name 'market-monitor-bot'
