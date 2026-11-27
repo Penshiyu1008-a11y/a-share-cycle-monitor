@@ -1,6 +1,10 @@
 name: 自动采集并发布A股监测
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/update.yml'
   schedule:
     - cron: '15 12 * * *'
 permissions:
