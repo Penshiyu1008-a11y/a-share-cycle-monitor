@@ -73,7 +73,7 @@ def index():
  a=ak();raw=RAW.setdefault('index',{}); errors=[]
  for code in ['000300','000012','000016','000905','000852']:
   try:
-   df=a.stock_zh_index_daily(symbol='sh'+code);ds=col(df,'date','日期');cs=col(df,'close','收盘'); m=raw.setdefault(code,{})
+   df=a.index_zh_daily_sina(symbol='sh'+code);ds=col(df,'date','日期');cs=col(df,'close','收盘'); m=raw.setdefault(code,{})
    for _,r in df.iterrows():
     d=date(r[ds]);v=num(r[cs]);
     if d<=TODAY and v>0:m[d]=v
@@ -86,7 +86,7 @@ def index():
     p=dates[-2];put(108,100*(raw['000852'][d]/raw['000852'][p]-raw['000300'][d]/raw['000300'][p]),d,'百分点','新浪指数日线','中证1000日收益－沪深300日收益')
  if errors:raise RuntimeError('; '.join(errors))
 def trade_dates():
- a=ak();df=a.tool_trade_date_hist_sina(); dates=sorted({date(v) for v in df[col(df,'trade_date','日期')] if date(v)<=TODAY});return dates
+ a=ak();df=a.calendar_trade_date_hist_sina(); dates=sorted({date(v) for v in df[col(df,'trade_date','日期')] if date(v)<=TODAY});return dates
 def current_trade():
  dates=trade_dates()
  if not dates:raise ValueError('交易日历为空')
@@ -166,11 +166,11 @@ def valuation():
 def macro():
  a=ak();errors=[]
  # Series use explicit named columns or single '今值'; no guessing values by column position.
- for i,fn,columns,unit in [(3,'macro_china_shrzgm',('社会融资规模增量','社会融资规模增量(亿元)'),'亿元'),(5,'macro_china_money_supply',('货币(M1)同比增长','货币（M1）同比增长','M1同比增长','货币(M1)同比'),'%' ),(6,'macro_china_money_supply',('货币和准货币(M2)同比增长','货币和准货币（广义货币M2）同比增长','货币和准货币(广义货币M2)同比增长','M2同比增长'),'%'),(10,'macro_china_pmi_yearly',('今值','制造业-指数'),'%'),(11,'macro_china_pmi',('制造业-新订单指数','新订单指数'),'%'),(12,'macro_china_cpi_yearly',('今值',),'%'),(13,'macro_china_ppi_yearly',('今值',),'%'),(14,'macro_china_industrial_profit_yoy',('今值',),'%'),(131,'macro_china_lpr',('LPR1Y','LPR1Y报价'),'%')]:
+ for i,fn,columns,unit in [(3,'macro_china_social_financing',('社会融资规模增量','社会融资规模增量(亿元)'),'亿元'),(5,'macro_china_money_supply_em',('货币(M1)同比增长','货币（M1）同比增长','M1同比增长','货币(M1)同比'),'%' ),(6,'macro_china_money_supply_em',('货币和准货币(M2)同比增长','货币和准货币（广义货币M2）同比增长','货币和准货币(广义货币M2)同比增长','M2同比增长'),'%'),(10,'macro_china_pmi',('制造业-指数',),'指数'),(11,'macro_china_pmi',('制造业-新订单指数','新订单指数'),'%'),(12,'macro_china_cpi',('全国-同比增长',),'%'),(13,'macro_china_ppi',('当月同比增长','当月同比',),'%'),(14,'macro_china_industrial_profit_yoy',('今值',),'%'),(131,'interest_rate_lpr_em',('LPR1Y','LPR1Y报价'),'%')]:
   try:
    df=getattr(a,fn)();dc=col(df,'日期','date','统计时间','月份','时间','报告期','TRADE_DATE');vc=col(df,*columns); 
    for _,r in df.iterrows():
-    d=date(r[dc]); d=d[:7] if i in [3,5,6,11] else d
+    d=date(r[dc]); d=d[:7] if i in [3,5,6,10,11,12,13,14] else d
     put(i,r[vc],d,unit,'AKShare '+fn,'按供应商日期或统计月份保存；不重复生成日频数据')
   except Exception as e:errors.append(f'{i}: {e}')
  try:
@@ -198,7 +198,7 @@ def macro():
   y=on(6,x['date']);
   if y:put(7,x['value']-y['value'],x['date'],'百分点','M1/M2同比派生','M1同比－M2同比')
  try:
-  df=a.rate_interbank(market='中国银行间同业拆借市场',symbol='DR',indicator='7天');dc=col(df,'报告日','日期');vc=col(df,'利率');
+  df=a.interest_rate_interbank_em(market='中国银行间同业拆借市场',symbol='DR',indicator='7天');dc=col(df,'报告日','日期');vc=col(df,'利率');
   for _,r in df.tail(300).iterrows():put(133,r[vc],r[dc],'%','银行间回购利率 / AKShare','DR007；以供应商字段为准')
  except Exception as e:errors.append(f'133: {e}')
  if errors:raise RuntimeError('; '.join(errors))
@@ -209,7 +209,7 @@ def margin():
  for d in ds[-5:]:
   try:
    sx=sh[sh['_d']==d];assert len(sx)==1,'沪市未发布或重复';sz=a.stock_margin_szse(date=d.replace('-',''));assert len(sz)==1,'深市未发布或重复';r=sx.iloc[0];z=sz.iloc[0]
-   bal=num(r[col(sh,'融资余额')])+num(z[col(sz,'融资余额')]);buy=num(r[col(sh,'融资买入额')])+num(z[col(sz,'融资买入额')]);src='上交所+深交所融资融券汇总 / AKShare';put(50,bal/1e8,d,'亿元',src,'沪深两市，不含北交所','沪深两市');
+   bal=num(r[col(sh,'融资余额')])+num(z[col(sz,'融资余额')])*1e8;buy=num(r[col(sh,'融资买入额')])+num(z[col(sz,'融资买入额')])*1e8;src='上交所+深交所融资融券汇总 / AKShare';put(50,bal/1e8,d,'亿元',src,'沪深两市，不含北交所','沪深两市');
    prev=series(50,'沪深两市');prev=[x for x in prev if x['date']<d];p=ds[ds.index(d)-1]
    if prev and prev[-1]['date']==p:put(51,bal/1e8-prev[-1]['value'],d,'亿元',src,'融资余额变化近似净买入（可能有调整）','沪深两市','估算')
    x=on(47,d)
@@ -239,7 +239,7 @@ def etf():
  if all(r):put(56,sum(x['value'] for x in r),d,'亿元','沪深交易所份额+NAV','七只指定宽基ETF合计，非全市场','七只合计','估算')
  if errs:raise RuntimeError('; '.join(errs))
 def futures():
- a=ak();d=current_trade();ds=trade_dates();prev=ds[ds.index(d)-1];df=a.get_futures_daily(start_date=prev.replace('-',''),end_date=d.replace('-',''),market='CFFEX');df=df.copy();df['_d']=df['date'].map(date);df['symbol']=df['symbol'].astype(str).str.upper();src='中金所每日行情 / AKShare'; raw=RAW.get('index',{});errors=[]; mainrets={}
+ a=ak();d=current_trade();ds=trade_dates();prev=ds[ds.index(d)-1];df=a.futures_daily(start_date=prev.replace('-',''),end_date=d.replace('-',''),market='CFFEX');df=df.copy();df['_d']=df['date'].map(date);df['symbol']=df['symbol'].astype(str).str.upper();src='中金所每日行情 / AKShare'; raw=RAW.get('index',{});errors=[]; mainrets={}
  for p,code,m in [('IF','000300',300),('IH','000016',300),('IC','000905',200),('IM','000852',200)]:
   try:
    x=df[(df['_d']==d)&df['symbol'].str.fullmatch(p+r'\d{4}')].copy();y=df[(df['_d']==prev)&df['symbol'].str.fullmatch(p+r'\d{4}')].copy();assert len(x)>0,'当日合约缺失';x=x.sort_values('volume',ascending=False);r=x.iloc[0];c=num(r['close']);oi=vals(x,'open_interest').sum();v=vals(x,'volume').sum();put(63,v,d,'手',src,'全月份合约合计',p);put(65,oi,d,'手',src,'全月份合约合计',p)
@@ -274,7 +274,7 @@ def options():
   except Exception as e:errors.append(ex+': '+str(e))
  # CFFEX daily table may include option contracts; only use exact contract codes with complete fields.
  try:
-  df=a.get_futures_daily(start_date=d.replace('-',''),end_date=d.replace('-',''),market='CFFEX');df['symbol']=df['symbol'].astype(str).str.upper().str.replace('-','',regex=False)
+  df=a.futures_daily(start_date=d.replace('-',''),end_date=d.replace('-',''),market='CFFEX');df['symbol']=df['symbol'].astype(str).str.upper().str.replace('-','',regex=False)
   for p in ['IO','HO','MO']:
    x=df[df['symbol'].str.fullmatch(p+r'\d{4}[CP]\d+(\.\d+)?')];
    if x.empty:continue
@@ -321,6 +321,7 @@ def run_task(name):
  except Exception as e:ATT[name]={'at':NOW.isoformat(timespec='seconds'),'status':'部分成功或失败','error':str(e)[:900]};print(name,':',str(e),flush=True)
  finally:save()
 def main():
+ global ATT
  p=argparse.ArgumentParser();p.add_argument('--seed',nargs=2);p.add_argument('--task',choices=TASKS);p.add_argument('--publish',action='store_true');p.add_argument('--force',action='store_true');p.add_argument('--import-file');args=p.parse_args()
  if args.seed:seed(*args.seed);return
  if args.publish:publish();return
@@ -339,7 +340,7 @@ def main():
    if STATE.exists():S.clear();S.update(json.loads(STATE.read_text(encoding='utf-8')))
    S.setdefault('attempts',{})[name]={'at':NOW.isoformat(),'status':'失败','error':str(e)[:500]};save()
   if STATE.exists():
-   fresh=json.loads(STATE.read_text(encoding='utf-8'));S.clear();S.update(fresh);ATT.clear();ATT.update(fresh.get('attempts',{}))
+   fresh=json.loads(STATE.read_text(encoding='utf-8'));S.clear();S.update(fresh);ATT=S['attempts']
  # Read final state in a clean process so all subtask results are visible.
  subprocess.run([sys.executable,__file__,'--publish'],check=True)
 if __name__=='__main__':main()
