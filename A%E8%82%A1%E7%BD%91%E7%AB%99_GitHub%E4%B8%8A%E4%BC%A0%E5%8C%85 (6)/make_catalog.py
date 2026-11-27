@@ -114,5 +114,13 @@ for i in [131]:
 for i in [144]:
  A[i-1]['source']="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"; A[i-1]['source_label']="FOMC决议与会议日程"; A[i-1]['source_kind']='原始数据/专题' if i in [1,2,10,12,13,15,17,19,20,22,23,46,50,51,55,62,63,64,65,70,71,72,74,75,76,77,78,79,80,112,113,117,118,119,121,122,123,124,125,126,128,144] else '相关入口/需计算'
 
+# Verified direct data pages override general navigation.
+for i in [29,30,31,32,34,35,36,37,41,95,96,97,98,99,100]:
+ A[i-1].update(source='https://www.rxdata.vip/stats',source_label='A股行情统计 · 涨跌幅 / TRIN量 / 市场宽度 / 连板',source_kind='数据专题，按本站口径')
+for i in [40,42,43,44,45]:
+ A[i-1].update(source='https://www.rxdata.vip/stats',source_label='市场统计参考；本指标精确口径需原始行情自行计算',source_kind='相关入口/需计算')
+A[1].update(source='https://lyjdesk.cn/spread-board.html',source_label='信用利差看板 · 选择3年信用债',source_kind='数据专题')
+A[55].update(source='https://qihan.ai/dashboard/national-team-etf/',source_label='宽基ETF每日净申购（收盘价估算）',source_kind='第三方不同口径')
+A[57].update(source='',source_label='暂无核实的新发偏股基金历史数据页',source_kind='未核实')
 (ROOT/'catalog.json').write_text(json.dumps(A,ensure_ascii=False,indent=2),encoding='utf-8')
 print('catalog',len(A),'implemented',sum(a['adapter']!='待接入' for a in A))
